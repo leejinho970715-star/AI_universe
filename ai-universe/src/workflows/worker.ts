@@ -3,6 +3,15 @@ import { seed } from '../agents/registry';
 import { createMeeting,runMeeting,runTask } from '../orchestration/engine';
 import { fileURLToPath } from 'node:url';
 import { resolve } from 'node:path';
+import {executeTool,type Transport} from '../integrations/gateway';
+import {errorCode} from '../lib/readiness';
+export function heartbeat(){const w=all('settings').find(x=>x.id==='worker');const fields={heartbeatAt:new Date().toISOString(),pid:process.pid};if(w)update('settings','worker',fields);else insert('settings',{id:'worker',...fields});}
+export async function runApprovedToolJob(job:ReturnType<typeof get>,send?:Transport){
+ if(job.kind!=='tool'||job.payload?.mode!=='live')throw new Error('외부 도구 작업은 LIVE 승인 큐에서만 실행합니다');
+ await executeTool(job.approvalId,send);update('jobs',job.id,{status:'COMPLETED'});
+ const task=get('tasks',job.taskId);const done=(task.toolApprovalIds||[]).every((id:string)=>all('executions').some(x=>x.approvalId===id&&x.status==='COMPLETED'));
+ if(done)update('tasks',task.id,{status:'REVIEW'});
+}
 export function claim(){return transaction(()=>{
  if(config().paused)return;
  const job=all('jobs').find(j=>j.status==='QUEUED'&&(!j.nextAttemptAt||Date.parse(j.nextAttemptAt)<=Date.now())&&(j.kind!=='task'||get('tasks',j.taskId).dependencies.every((id:string)=>get('tasks',id).status==='COMPLETED')));
@@ -12,11 +21,13 @@ export function recover(){transaction(()=>{for(const j of all('jobs').filter(j=>
 export function tickSchedules(){transaction(()=>{if(config().paused)return;for(const s of all('schedules').filter(s=>s.enabled&&Date.parse(s.nextRunAt)<=Date.now())){
  createMeeting(s.goal,s.mode,s.spendLimit,`schedule:${s.id}:${s.nextRunAt}`);update('schedules',s.id,{lastRunAt:s.nextRunAt,nextRunAt:new Date(Date.now()+s.intervalHours*3600000).toISOString()});
  }});}
-export async function tick(){seed();recover();tickSchedules();const job=claim();if(!job)return false;
- const controller=new AbortController();const timer=setTimeout(()=>controller.abort(new Error('작업 최대 시간 초과')),20*60*1000);const pause=setInterval(()=>{if(config().paused)controller.abort(new Error('CEO 긴급 중지'));},500);
- try{if(job.kind==='meeting')await runMeeting(job,undefined,controller.signal);else await runTask(job,undefined,controller.signal);}
- catch(e){update('jobs',job.id,{status:'FAILED',error:safeError(e)});if(job.taskId)update('tasks',job.taskId,{status:'FAILED',error:safeError(e)});audit('job.failed',job.id,{error:safeError(e)});}
- finally{clearTimeout(timer);clearInterval(pause);}return true;
+export async function tick(){seed();heartbeat();recover();tickSchedules();const job=claim();if(!job)return false;
+ const controller=new AbortController();const timer=setTimeout(()=>controller.abort(new Error('작업 최대 시간 초과')),20*60*1000);const pause=setInterval(()=>{if(config().paused)controller.abort(new Error('CEO 긴급 중지'));},500);const beat=setInterval(heartbeat,5000);
+ try{if(job.kind==='meeting')await runMeeting(job,undefined,controller.signal);else if(job.kind==='tool'){
+  await runApprovedToolJob(job);
+ }else await runTask(job,undefined,controller.signal);}
+ catch(e){const code=errorCode(e);update('jobs',job.id,{status:'FAILED',failureCode:code,error:safeError(e)});if(job.meetingId)update('meetings',job.meetingId,{status:'FAILED',failureCode:code,error:safeError(e),activeAgent:null});if(job.taskId)update('tasks',job.taskId,{status:job.kind==='tool'?'BLOCKED':'FAILED',failureCode:code,error:safeError(e)});audit('job.failed',job.id,{code,error:safeError(e)});}
+ finally{clearTimeout(timer);clearInterval(pause);clearInterval(beat);}return true;
 }
 const entry=resolve(process.argv[1]||'');
 const self=fileURLToPath(import.meta.url);

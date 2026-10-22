@@ -1,5 +1,9 @@
 # AI UNIVERSE
 
+**실행 문제 분석과 개선 사항:** [실행 장애 분석](docs/runtime-audit.md), [LIVE 운영 안내](docs/live-operations.md).
+
+현재 LIVE는 임원별 Agents SDK와 웹 검색, 도구가 반환한 출처 기록, TOP 3 사업 평가·재무 추정, 상호 검토, 비서실장 권고, 업무별 외부 작업 제안 → CEO 승인 → worker 실행 경로를 제공합니다. 실제 자격증명이 없는 환경에서 실제 모델·검색·외부 서비스의 성공을 검증했다고 보고하지 않습니다. `npm run doctor`로 미설정과 worker 상태를 먼저 확인하세요.
+
 인간 CEO가 6명의 독립 AI 임원을 지휘하는 로컬 기업 운영 플랫폼입니다. Node.js 24 이상이 필요합니다.
 
 ## 시작

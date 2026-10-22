@@ -13,5 +13,6 @@ export async function requireCEO() { const jar=await cookies(); if (!validSessio
 export function assertOrigin(req:Request) {
  const origin=req.headers.get('origin'),host=req.headers.get('host')||new URL(req.url).host;
  const url=new URL(req.url);
+ if(process.env.APP_ORIGIN){if(origin!==new URL(process.env.APP_ORIGIN).origin)throw new Error('요청 출처가 허용되지 않습니다');return;}
  if (!/^(localhost|127\.0\.0\.1)(:\d+)?$/.test(host)||!origin||origin!==`${url.protocol}//${host}`) throw new Error('요청 출처가 허용되지 않습니다');
 }

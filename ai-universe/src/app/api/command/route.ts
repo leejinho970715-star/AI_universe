@@ -7,6 +7,7 @@ import { seed } from '../../../agents/registry';
 import { createMeeting,queueTasks,completeTask } from '../../../orchestration/engine';
 import { decide,consumeApproval } from '../../../approvals/service';
 import { executeTool,readService,proposeTool } from '../../../integrations/gateway';
+import {liveReadiness,errorCode} from '../../../lib/readiness';
 export const runtime='nodejs';export const dynamic='force-dynamic';
 let attempts:{count:number;until:number}={count:0,until:0};
 const id=z.string().min(1).max(200),positive=z.number().positive().max(100000000);
@@ -15,12 +16,12 @@ export async function POST(req:Request){try{
  if(b.action==='login'){
   if(attempts.until>Date.now()&&attempts.count>=5)return NextResponse.json({error:'로그인 시도가 많습니다. 10분 후 다시 시도하세요.'},{status:429});
   if(!verifyPassword(z.string().max(200).parse(b.password))){attempts={count:attempts.until>Date.now()?attempts.count+1:1,until:Date.now()+600000};throw new Error('비밀번호가 올바르지 않거나 초기 설정이 필요합니다');}
-  attempts={count:0,until:0};(await cookies()).set('ai-universe-session',issueSession(),{httpOnly:true,sameSite:'strict',secure:new URL(req.url).protocol==='https:',path:'/',maxAge:8*3600});return NextResponse.json({ok:true});
+  attempts={count:0,until:0};(await cookies()).set('ai-universe-session',issueSession(),{httpOnly:true,sameSite:'strict',secure:process.env.APP_ORIGIN?.startsWith('https://')||new URL(req.url).protocol==='https:',path:'/',maxAge:8*3600});return NextResponse.json({ok:true});
  }
  await requireCEO();seed();let result:unknown={ok:true};
  switch(b.action){
  case 'logout':(await cookies()).delete('ai-universe-session');break;
- case 'meeting':result=createMeeting(z.string().min(1).max(4000).parse(b.goal),z.enum(['live','mock']).parse(b.mode),positive.parse(b.spendLimit),id.parse(b.key));break;
+ case 'meeting':{const mode=z.enum(['live','mock']).parse(b.mode);if(mode==='live'){const r=liveReadiness();if(!r.ready)throw new Error('LIVE 시작 불가: '+[...r.missing,...r.missingModels.map(x=>'모델 '+x),...(!r.worker.online?['worker 중지']:[]),...(config().paused?['CEO 긴급 중지']:[])].join(', '));}result=createMeeting(z.string().min(1).max(4000).parse(b.goal),mode,positive.parse(b.spendLimit),id.parse(b.key));break;}
  case 'pause':result=update('settings','company',{paused:z.boolean().parse(b.paused)});audit('company.pause','company',{paused:b.paused});break;
  case 'decide':{
  const decision=z.enum(['APPROVED','REJECTED','CHANGES_REQUESTED']).parse(b.decision);const a=get('approvals',id.parse(b.id));
@@ -38,4 +39,4 @@ export async function POST(req:Request){try{
  case 'schedule.toggle':result=update('schedules',id.parse(b.id),{enabled:z.boolean().parse(b.enabled)});break;
  default:throw new Error('지원하지 않는 명령');}
  return NextResponse.json(result,{headers:{'Cache-Control':'no-store'}});
- }catch(e){const error=safeError(e);return NextResponse.json({error},{status:error==='UNAUTHORIZED'?401:400});}}
+ }catch(e){const error=safeError(e);return NextResponse.json({error,code:errorCode(e)},{status:error==='UNAUTHORIZED'?401:400});}}

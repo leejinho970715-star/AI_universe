@@ -4,10 +4,12 @@
   "scripts": {
     "dev": "next dev --webpack --hostname 127.0.0.1",
     "launch": "node scripts/launch.mjs",
-    "build": "next build --webpack", "start": "next start --hostname 127.0.0.1",
+    "build": "node scripts/build-server.mjs", "start": "next start --hostname 127.0.0.1",
     "build:pages": "node scripts/build-pages.mjs",
     "worker": "tsx --env-file-if-exists=.env src/workflows/worker.ts",
     "test": "tsx --test tests/*.test.ts",
+    "doctor": "tsx --env-file-if-exists=.env scripts/doctor.ts",
+    "test:live": "tsx --env-file-if-exists=.env scripts/live-smoke.ts",
     "typecheck": "tsc --noEmit",
     "setup": "tsx scripts/setup.ts", "agents:sync": "tsx scripts/sync-agents.ts"
   },

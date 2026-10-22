@@ -10,8 +10,12 @@ export function decide(id:string,decision:'APPROVED'|'REJECTED'|'CHANGES_REQUEST
  const result=update('approvals',id,{status:decision,note,decidedBy:'CEO',decidedAt:new Date().toISOString()}); audit('approval.'+decision,id,{hash:a.hash});
  if(a.kind==='ai_budget') {
   const job=get('jobs',a.target);
-  if(decision==='APPROVED')update('jobs',job.id,{status:'QUEUED',approvedHash:a.hash,approvedPayloadHash:digest(job.payload),spendLimit:a.payload.spendLimit});
+  if(decision==='APPROVED')update('jobs',job.id,{status:'QUEUED',approvedHash:a.hash,approvedPayloadHash:digest(job.payload),spendLimit:a.payload.spendLimit,approvedMaxCalls:a.payload.maxCalls});
   else update('jobs',job.id,{status:'CANCELLED'});
+ }
+ if(a.kind==='tool'&&a.taskId){
+  if(decision==='APPROVED')insert('jobs',{key:'tool:'+a.id,kind:'tool',approvalId:a.id,taskId:a.taskId,projectId:a.projectId,status:'QUEUED',payload:{mode:'live'},attempts:0});
+  else update('tasks',a.taskId,{status:'BLOCKED',error:decision==='REJECTED'?'CEO가 외부 작업을 반려했습니다':'외부 작업 수정 요청: 새 업무 또는 작업 제안이 필요합니다'});
  }
  return result;});
 }

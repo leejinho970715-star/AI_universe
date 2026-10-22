@@ -13,7 +13,7 @@ const schemas={
 };
 export type Operation=keyof typeof schemas;
 const allowed:Record<string,string[]>={cto:['github.issue','github.branch','github.pr','figma.comment'],cpo:['figma.comment'],cmo:['gmail.draft','gmail.send'],coo:['gmail.draft','gmail.send','calendar.create']};
-export function validateOperation(operation:string,payload:unknown,agentId:string){if(!(operation in schemas)||!allowed[agentId]?.includes(operation))throw new Error('지원되지 않거나 역할에 허용되지 않은 작업입니다');const p=(schemas[operation as Operation] as z.ZodType).parse(payload) as any;
+export function validateOperation(operation:string,payload:unknown,agentId:string){if(!(operation in schemas)||!allowed[agentId]?.includes(operation))throw new Error('지원되지 않거나 역할에 허용되지 않은 작업입니다');if(!get('agents',agentId).enabled)throw new Error('비활성 에이전트의 도구 실행은 차단됩니다');const p=(schemas[operation as Operation] as z.ZodType).parse(payload) as any;
  if(operation==='calendar.create'){new Intl.DateTimeFormat('ko',{timeZone:p.timeZone});if(Date.parse(p.end)<=Date.parse(p.start))throw new Error('일정 종료는 시작 이후여야 합니다');}
  if(operation.startsWith('gmail.')&&/[\r\n]/.test(p.subject))throw new Error('메일 제목 줄바꿈 금지');return p;}
 export function proposeTool(operation:string,payload:unknown,agentId:string){const normalized=validateOperation(operation,payload,agentId);return requestApproval('tool',operation,normalized,agentId);}

@@ -1,0 +1,36 @@
+services:
+  web:
+    image: ai-universe:local
+    build: .
+    env_file: .env
+    environment:
+      AI_UNIVERSE_DB: /app/data/company.sqlite
+    ports:
+      - "127.0.0.1:3001:3000"
+    volumes:
+      - company-data:/app/data
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+  worker:
+    image: ai-universe:local
+    env_file: .env
+    environment:
+      AI_UNIVERSE_DB: /app/data/company.sqlite
+    command: ["node", "--import", "tsx", "src/workflows/worker.ts"]
+    volumes:
+      - company-data:/app/data
+    restart: unless-stopped
+    depends_on:
+      web:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "node", "-e", "const{DatabaseSync}=require('node:sqlite');const d=new DatabaseSync('/app/data/company.sqlite');const r=d.prepare('select data from settings where id=?').get('worker');process.exit(r&&Date.now()-Date.parse(JSON.parse(r.data).heartbeatAt)<20000?0:1)"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+volumes:
+  company-data:

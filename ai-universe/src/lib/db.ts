@@ -4,12 +4,12 @@ import { dirname, resolve } from 'node:path';
 import { randomUUID } from 'node:crypto';
 
 export type Row = { id: string; createdAt: string; updatedAt: string; version: number; [key: string]: any };
-const tables = ['users','agents','departments','projects','tasks','meetings','messages','decisions','approvals','runs','executions','integrations','credentialsMetadata','documents','schedules','usage','audit','jobs','settings'] as const;
+const tables = ['users','agents','departments','projects','tasks','meetings','messages','decisions','approvals','runs','executions','integrations','credentialsMetadata','documents','schedules','usage','audit','jobs','settings','researchSources','researchSearches'] as const;
 export type Table = typeof tables[number];
-const path = resolve(process.env.AI_UNIVERSE_DB || './data/company.sqlite');
-mkdirSync(dirname(path), { recursive: true });
+const path = process.env.AI_UNIVERSE_DB===':memory:'?':memory:':resolve(process.env.AI_UNIVERSE_DB || './data/company.sqlite');
+if(path!==':memory:')mkdirSync(dirname(path), { recursive: true });
 export const db = new DatabaseSync(path);
-db.exec('PRAGMA journal_mode=WAL; PRAGMA busy_timeout=5000;');
+db.exec('PRAGMA busy_timeout=10000; PRAGMA journal_mode=WAL;');
 for (const t of tables) db.exec(`CREATE TABLE IF NOT EXISTS "${t}" (id TEXT PRIMARY KEY, data TEXT NOT NULL);`);
 db.exec('CREATE UNIQUE INDEX IF NOT EXISTS run_key ON runs(json_extract(data,\'$.key\')); CREATE UNIQUE INDEX IF NOT EXISTS job_key ON jobs(json_extract(data,\'$.key\'));');
 export function all(t: Table): Row[] { return (db.prepare(`SELECT data FROM "${t}"`).all() as {data: string}[]).map(x => JSON.parse(x.data)); }

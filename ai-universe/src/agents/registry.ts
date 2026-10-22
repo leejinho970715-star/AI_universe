@@ -1,6 +1,6 @@
 import { readFileSync, readdirSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { all, insert, config } from '../lib/db';
+import { all, insert, config,transaction } from '../lib/db';
 import { personas } from '../lib/personas';
 export const roles = [
  {id:'chief-of-staff',name:'Chief of Staff',title:'AI 비서실장',department:'경영지원',mission:'CEO 지시 분석 · 임원 조율 · 결과 통합',color:'#a99aff'},
@@ -18,7 +18,8 @@ export function instructions(id: string) {
  return [readFileSync(resolve(root,'AGENTS.md'),'utf8'),policies,readFileSync(resolve(root,'agents/roles',`${id}.md`),'utf8'),p?`가상 인물 페르소나: ${p.name}, ${p.age}세 한국 여성 콘셉트의 AI. 성향: ${p.trait}. 자기 이름과 직책으로 자연스럽고 전문적인 한국어로 발언한다. 다른 임원을 이름/직책으로 지칭하여 구체적 주장에 답할 수 있다. 실제 인간이거나 실제 경력을 가진 사람이라고 주장하지 않는다. 캐릭터 설정은 전문 책임과 승인 정책을 변경하지 않는다.`:''].join('\n\n');
 }
 export function seed() {
- if (!all('settings').length) insert('settings',{id:'company',name:'AI UNIVERSE',paused:false,monthlyBudget:100000,maxOutputTokens:1800,maxInputChars:24000,maxRounds:2,maxCalls:20,timezone:'Asia/Seoul'});
+ return transaction(()=>{
+ if (!all('settings').some(s=>s.id==='company')) insert('settings',{id:'company',name:'AI UNIVERSE',paused:false,monthlyBudget:100000,maxOutputTokens:6000,maxInputChars:48000,maxRounds:2,maxCalls:20,timezone:'Asia/Seoul'});
  for (const r of roles) if (!all('agents').some(a=>a.id===r.id)) {
   insert('departments',{id:r.id,name:r.department});
   insert('agents',{...r,manager:r.id==='chief-of-staff'?'CEO':'chief-of-staff',enabled:true,model:process.env.OPENAI_MODEL||'',budget:30000,permissions:['internal.draft'],status:'IDLE'});
@@ -28,4 +29,5 @@ export function seed() {
  const files = ['vision','mission','strategy'];
  for (const f of files) if (!all('documents').some(x=>x.id===f)) insert('documents',{id:f,title:{vision:'회사 비전',mission:'회사 미션',strategy:'사업 전략'}[f],content:readFileSync(resolve('company',`${f}.md`),'utf8')});
  config();
+ });
 }
