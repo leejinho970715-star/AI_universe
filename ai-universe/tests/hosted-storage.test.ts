@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {readApiResponse} from '../src/lib/http-response';
+import {readApiResponse,requestApi} from '../src/lib/http-response';
 import {withSnapshot,type SnapshotStore,type Snapshot} from '../src/lib/cloud-store';
 import {withDatabase,insert,all,transaction} from '../src/lib/db';
 
@@ -13,6 +13,19 @@ function store() {
  };
  return api;
 }
+test('a tab serializes polling and save requests, and recovers after a failed response',async()=>{
+ const original=globalThis.fetch;let active=0,peak=0,calls=0;
+ globalThis.fetch=async()=>{
+  active++;peak=Math.max(peak,active);const call=++calls;
+  await new Promise(resolve=>setTimeout(resolve,5));active--;
+  return call===1?new Response('',{status:500}):Response.json({ok:true});
+ };
+ try {
+  const results=await Promise.allSettled([requestApi('/state'),requestApi('/save'),requestApi('/state')]);
+  assert.equal(peak,1);assert.equal(results[0].status,'rejected');
+  assert.equal(results[1].status,'fulfilled');assert.equal(results[2].status,'fulfilled');
+ } finally {globalThis.fetch=original;}
+});
 test('empty and HTML platform errors become readable server errors',async()=>{
  for(const body of ['', '<html>platform failure</html>', 'null'])await assert.rejects(()=>readApiResponse(new Response(body,{status:500})),/서버/);
  assert.deepEqual(await readApiResponse(Response.json({authenticated:false},{status:401})),{authenticated:false});
