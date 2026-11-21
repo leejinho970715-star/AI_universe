@@ -3,7 +3,7 @@ export function ExecutionStatus({runtime,jobs,meetings}:{runtime:any;jobs:any[];
  const live=runtime?.live;if(!live)return null;
  const errors=jobs.filter(j=>j.status==='FAILED').slice(-3).reverse();
  return <section className="panel padded" aria-label="실제 실행 준비 상태"><h2>운영 서버 · LIVE 실행 상태</h2><p><b>{live.ready?'LIVE 준비 조건 충족 · API 실호출 검증은 별도':'LIVE 준비 미완료'}</b> · worker {live.worker.online?'온라인':'오프라인'}{live.worker.heartbeatAt?' · 마지막 응답 '+new Date(live.worker.heartbeatAt).toLocaleTimeString('ko-KR'):''}</p>
- {!live.worker.online&&<p className="error">작업 실행 프로세스가 꺼져 있습니다. npm run worker 또는 시작 파일을 실행하세요.</p>}
+ {!live.worker.online&&<p className="error">{runtime.storage==='supabase'?'별도 운영 워커가 아직 연결되지 않았습니다. 실제 AI·외부 쓰기·예약 실행은 연결 후 사용할 수 있습니다.':'작업 실행 프로세스가 꺼져 있습니다. npm run worker 또는 시작 파일을 실행하세요.'}</p>}
  {(live.missing.length>0||live.missingModels.length>0)&&<p className="error">설정 필요: {[...live.missing,...live.missingModels].join(', ')}</p>}
  <p className="muted">LIVE는 실제 OpenAI/조사 도구를 호출하며 MOCK 결과로 대체하지 않습니다. MOCK는 별도 고정 데이터 검증입니다.</p>
  {meetings.filter(m=>m.status==='RUNNING').map(m=><p key={m.id}>실행 중: {m.agenda} · {m.stage||'시작'} · {m.activeAgent||'비서실장'}</p>)}

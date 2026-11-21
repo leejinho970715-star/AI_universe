@@ -13,3 +13,15 @@ export async function readApiResponse(response: Response): Promise<Record<string
   }
   return data;
 }
+
+// Polling and mutations share a queue, so one tab cannot race its own save.
+let pending: Promise<unknown> = Promise.resolve();
+export function requestApi(url: string, options?: RequestInit) {
+  const perform = async () => {
+    const response = await fetch(url, options);
+    return {response, data: await readApiResponse(response)};
+  };
+  const result = pending.then(perform, perform);
+  pending = result.then(() => undefined, () => undefined);
+  return result;
+}
