@@ -1,5 +1,6 @@
 import {all,config} from './db';
-export function workerState(){const w=all('settings').find(x=>x.id==='worker');return {online:!!w&&Date.now()-Date.parse(w.heartbeatAt)<20000,heartbeatAt:w?.heartbeatAt||null,pid:w?.pid||null};}
+import {cloudStorage} from './cloud-store';
+export function workerState(){const w=all('settings').find(x=>x.id==='worker');return {online:!cloudStorage()&&!!w&&Date.now()-Date.parse(w.heartbeatAt)<20000,heartbeatAt:w?.heartbeatAt||null,pid:w?.pid||null};}
 export function liveReadiness(){
  const missing:string[]=[];if(!process.env.OPENAI_API_KEY)missing.push('OPENAI_API_KEY');if(!process.env.OPENAI_MODEL)missing.push('OPENAI_MODEL');
  for(const k of ['INPUT_USD_PER_MILLION','OUTPUT_USD_PER_MILLION','USD_KRW','WEB_SEARCH_USD_PER_CALL'])if(!(Number(process.env[k])>0))missing.push(k);

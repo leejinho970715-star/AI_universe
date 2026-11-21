@@ -1,7 +1,7 @@
 import {personas} from './personas';
 type Item=Record<string,any>;
 const key='ai-universe-public-demo-v1';
-const ids=Object.keys(personas),executives=ids.filter(x=>x!=='chief-of-staff');
+const ids=Object.keys(personas).filter(id=>id!=='clo'),executives=ids.filter(x=>x!=='chief-of-staff');
 const jobs:Record<string,string>={'chief-of-staff':'AI 비서실장',cso:'전략총괄',cpo:'제품총괄',cto:'기술총괄',cmo:'마케팅총괄',coo:'운영총괄'};
 const lines:Record<string,string>={
  'chief-of-staff':'대표님, 지안입니다. 다섯 임원의 의견을 독립적으로 확인하고, 가정과 이견을 구분해 실행 계획으로 정리하겠습니다.',
